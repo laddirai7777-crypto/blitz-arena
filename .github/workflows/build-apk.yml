@@ -17,11 +17,8 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Install Capacitor CLI
         run: npm install
-
-      - name: Build web app
-        run: npm run build
 
       - name: Setup Java (needed for Android build)
         uses: actions/setup-java@v4
@@ -38,7 +35,6 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' "$MANIFEST"
-          cat "$MANIFEST"
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
