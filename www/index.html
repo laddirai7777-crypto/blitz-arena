@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pa">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+<title>BLITZ ARENA</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; height:100%; width:100%; background:#0f172a; overflow:hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#f1f5f9; }
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; overflow-y:auto; }
+  .screen.active { display:flex; }
+  h1.title { font-size:24px; font-weight:800; margin:0; }
+  .sub { font-size:13px; color:#94a3b8; margin:6px 0 0; }
+  .panel { background:#111827; border:1px solid #1f2937; border-radius:12px; padding:16px; }
+  .warnbox { background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.35); border-radius:10px; padding:14px; }
+  .infobox { background:rgba(37,99,235,0.08); border:1px solid rgba(37,99,235,0.3); border-radius:10px; padding:14px; }
+  .warnbox h2 { font-size:15px; margin:0 0 8px; color:#fca5a5; }
+  .infobox h2 { font-size:15px; margin:0 0 8px; color:#93c5fd; }
+  ul.warn-list { margin:0; padding-left:18px; font-size:13px; line-height:1.6; color:#e2e8f0; }
+  .chk-row { display:flex; gap:10px; align-items:flex-start; font-size:13px; cursor:pointer; }
+  .chk-row input { margin-top:3px; width:18px; height:18px; }
+  .btn-primary { padding:14px 0; border-radius:10px; border:none; font-size:16px; font-weight:700; background:#dc2626; color:#fff; width:100%; }
+  .btn-primary:disabled { background:#334155; color:#94a3b8; }
+  .btn-secondary { padding:12px 0; border-radius:10px; border:1px solid #334155; font-size:14px; background:#1e293b; color:#f1f5f9; width:100%; }
+  #screen-gate, #screen-home, #screen-arsenal, #screen-results { padding:26px 18px 30px; gap:16px; }
+  .weapon-chip { padding:6px 10px; border-radius:8px; font-size:12px; border:1px solid #334155; background:#1e293b; color:#f1f5f9; }
+  .weapon-chip.sel { border:2px solid #f8fafc; }
+  .toggle-row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .toggle { width:46px; height:26px; border-radius:13px; border:none; position:relative; flex-shrink:0; }
+  .toggle .knob { position:absolute; top:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .15s; }
+  .stat-row { display:flex; justify-content:space-between; font-size:14px; }
+  #game-root { position:fixed; inset:0; background:#0f172a; overflow:hidden; touch-action:none; display:none; }
+  #game-root.active { display:block; }
+  #game-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; }
+  #game-canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .crosshair { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:52px; height:52px; pointer-events:none; }
+  .hud-top { position:absolute; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .hud-safety { position:absolute; top:44px; left:10px; right:10px; text-align:center; font-size:12px; color:rgba(255,255,255,0.75); }
+  .hud-boss { position:absolute; top:78px; left:50%; transform:translateX(-50%); width:70%; max-width:360px; display:none; }
+  .hud-special-warning { position:absolute; inset:0; pointer-events:none; box-shadow: inset 0 0 90px rgba(220,38,38,0.55); display:none; }
+  .hud-special-warning .badge { position:absolute; top:18%; left:50%; transform:translateX(-50%); font-size:16px; font-weight:800; color:#fecaca; background:rgba(127,29,29,0.85); padding:6px 16px; border-radius:999px; white-space:nowrap; }
+  .hud-wave-msg { position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); font-size:24px; font-weight:800; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,0.6); letter-spacing:1px; display:none; }
+  .hud-bottom { position:absolute; bottom:18px; left:10px; right:10px; display:flex; justify-content:space-between; align-items:flex-end; }
+  #fire-btn { width:78px; height:78px; border-radius:50%; background:rgba(220,38,38,0.9); border:3px solid rgba(255,255,255,0.6); color:#fff; font-size:13px; font-weight:700; touch-action:none; }
+  #exit-btn, #motion-btn { background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.3); color:#fff; border-radius:8px; padding:6px 10px; font-size:12px; }
+  #motion-btn { position:absolute; top:100px; right:10px; background:rgba(37,99,235,0.85); border:none; display:none; }
+  #camera-note { position:absolute; top:100px; left:10px; font-size:11px; color:#fca5a5; max-width:160px; background:rgba(15,23,42,0.6); border-radius:6px; padding:4px 6px; display:none; }
+  .bar-bg { background:rgba(15,23,42,0.6); border-radius:6px; overflow:hidden; }
+  #health-bar-fill, #boss-bar-fill { height:100%; transition:width .2s; }
+</style>
+</head>
+<body>
+
+<div id="screen-gate" class="screen active">
+  <div>
+    <h1 class="title">BLITZ ARENA</h1>
+    <p class="sub">ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਇਹ ਗੱਲਾਂ ਪੜ੍ਹੋ ਤੇ ਮੰਨੋ।</p>
+  </div>
+  <section class="warnbox">
+    <h2>ਸੁਰੱਖਿਆ ਚੇਤਾਵਨੀ</h2>
+    <ul class="warn-list">
+      <li>ਇਹ ਖੇਡ ਸਿਰਫ਼ 18 ਸਾਲ ਤੋਂ ਵੱਧ ਉਮਰ ਦੇ ਲੋਕਾਂ ਲਈ ਹੈ।</li>
+      <li>ਖੇਡਦੇ ਵੇਲੇ ਆਪਣੀ ਥਾਂ ਤੇ ਖੜ੍ਹੇ ਰਹੋ — ਸਿਰਫ਼ ਘੁੰਮੋ, ਤੁਰੋ ਜਾਂ ਦੌੜੋ ਨਾ।</li>
+      <li>ਪੌੜੀਆਂ, ਟ੍ਰੈਫ਼ਿਕ ਜਾਂ ਭੀੜ ਵਾਲੀ ਥਾਂ ਤੇ ਕਦੇ ਨਾ ਖੇਡੋ।</li>
+      <li>ਤੇਜ਼ ਰੋਸ਼ਨੀ/ਪ੍ਰਭਾਵਾਂ ਨਾਲ ਚੱਕਰ ਜਾਂ ਮਿਰਗੀ ਵਰਗੀ ਸਮੱਸਿਆ ਹੋ ਸਕਦੀ, ਜੇ ਅਜਿਹਾ ਇਤਿਹਾਸ ਹੈ ਤਾਂ ਨਾ ਖੇਡੋ।</li>
+    </ul>
+  </section>
+  <section class="infobox">
+    <h2>ਕੈਮਰਾ ਇਜਾਜ਼ਤ</h2>
+    <p style="font-size:13px; line-height:1.6; color:#e2e8f0; margin:0;">ਕੈਮਰਾ ਸਿਰਫ਼ ਇਸ ਖੇਡ ਦੌਰਾਨ, ਤੁਹਾਡੇ ਫ਼ੋਨ ਤੇ ਹੀ, ਲਾਈਵ ਤਸਵੀਰ ਵਿਖਾਉਣ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ। ਕੋਈ ਵੀ ਵੀਡੀਓ ਸੇਵ, ਭੇਜੀ ਜਾਂ ਕਿਤੇ ਹੋਰ ਵਰਤੀ ਨਹੀਂ ਜਾਂਦੀ। ਕੈਮਰਾ ਨਾ ਮਿਲਣ ਤੇ ਖੇਡ ਵਰਚੁਅਲ ਅਖਾੜੇ ਚ ਵੀ ਚੱਲ ਸਕਦੀ ਹੈ।</p>
+  </section>
+  <label class="chk-row"><input type="checkbox" id="chk-age" /><span>ਮੈਂ ਪੁਸ਼ਟੀ ਕਰਦਾ/ਕਰਦੀ ਹਾਂ ਕਿ ਮੇਰੀ ਉਮਰ 18 ਸਾਲ ਜਾਂ ਵੱਧ ਹੈ।</span></label>
+  <label class="chk-row"><input type="checkbox" id="chk-safety" /><span>ਮੈਂ ਸੁਰੱਖਿਆ ਚੇਤਾਵਨੀਆਂ ਪੜ੍ਹ ਲਈਆਂ ਹਨ ਤੇ ਇੱਕ ਸੁਰੱਖਿਅਤ, ਸਾਫ਼ ਜਗ੍ਹਾ ਤੇ ਖੇਡਾਂਗਾ/ਖੇਡਾਂਗੀ।</span></label>
+  <button id="btn-accept" class="btn-primary" style="margin-top:auto;" disabled>ਅੱਗੇ ਵਧੋ</button>
+</div>
+
+<div id="screen-home" class="screen">
+  <div>
+    <h1 class="title">BLITZ ARENA</h1>
+    <p class="sub">ਸਭ ਤੋਂ ਬਿਹਤਰ ਲਹਿਰ: <strong id="home-best" style="color:#facc15;">0</strong> &middot; ਸਿੱਕੇ: <strong id="home-coins" style="color:#facc15;">0</strong></p>
+  </div>
+  <div class="panel">
+    <div class="sub" style="margin-bottom:8px;">ਚੁਣਿਆ ਹਥਿਆਰ</div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div id="home-weapon-swatch" style="width:44px; height:44px; border-radius:10px;"></div>
+      <div>
+        <div id="home-weapon-name" style="font-weight:700;"></div>
+        <div id="home-weapon-tag" style="font-size:12px; color:#94a3b8;"></div>
+      </div>
+    </div>
+    <div id="home-weapon-list" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;"></div>
+    <button id="btn-arsenal" class="btn-secondary" style="margin-top:12px;">ਹਥਿਆਰ-ਘਰ ਖੋਲ੍ਹੋ (ਨਵੇਂ ਹਥਿਆਰ ਤੇ ਅਪਗ੍ਰੇਡ)</button>
+  </div>
+  <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+    <div class="sub">ਸੈਟਿੰਗ</div>
+    <div class="toggle-row">
+      <div><div style="font-size:14px;">ਕੈਮਰਾ AR ਮੋਡ ਵਰਤੋ</div><div style="font-size:11px; color:#64748b;">ਬੰਦ ਕਰਨ ਤੇ ਵਰਚੁਅਲ ਅਖਾੜਾ ਵਰਤਿਆ ਜਾਵੇਗਾ</div></div>
+      <button id="toggle-camera" class="toggle"><span class="knob"></span></button>
+    </div>
+    <div class="toggle-row">
+      <div><div style="font-size:14px;">ਮੋਸ਼ਨ ਏਮ (ਪ੍ਰਯੋਗਾਤਮਕ)</div><div style="font-size:11px; color:#64748b;">ਫ਼ੋਨ ਘੁਮਾ ਕੇ ਏਮ ਕਰੋ, ਨਹੀਂ ਤਾਂ ਉਂਗਲ ਨਾਲ ਘਸੀਟੋ</div></div>
+      <button id="toggle-motion" class="toggle"><span class="knob"></span></button>
+    </div>
+  </div>
+  <button id="btn-play" class="btn-primary" style="margin-top:auto; padding:16px 0; font-size:18px; border-radius:12px;">ਲੜਾਈ ਸ਼ੁਰੂ ਕਰੋ</button>
+</div>
+
+<div id="screen-arsenal" class="screen" style="padding:22px 16px 30px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <h1 class="title" style="font-size:20px;">ਹਥਿਆਰ-ਘਰ</h1>
+    <button id="btn-arsenal-back" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:13px;">ਵਾਪਸ</button>
+  </div>
+  <div class="sub" style="color:#facc15; margin-bottom:14px;">ਸਿੱਕੇ: <span id="arsenal-coins">0</span></div>
+  <div id="arsenal-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+</div>
+
+<div id="game-root">
+  <video id="game-video" playsinline muted></video>
+  <canvas id="game-canvas"></canvas>
+  <div class="crosshair" id="crosshair">
+    <svg width="52" height="52" viewBox="0 0 52 52">
+      <circle cx="26" cy="26" r="16" fill="none" stroke="#f8fafc" stroke-width="2" opacity="0.85" id="crosshair-ring" />
+      <line x1="26" y1="2" x2="26" y2="14" stroke="#f8fafc" stroke-width="2.5" />
+      <line x1="26" y1="38" x2="26" y2="50" stroke="#f8fafc" stroke-width="2.5" />
+      <line x1="2" y1="26" x2="14" y2="26" stroke="#f8fafc" stroke-width="2.5" />
+      <line x1="38" y1="26" x2="50" y2="26" stroke="#f8fafc" stroke-width="2.5" />
+    </svg>
+  </div>
+  <div class="hud-top">
+    <div style="flex:1; max-width:220px;">
+      <div style="font-size:11px; color:#e2e8f0; margin-bottom:2px;">ਜੀਵਨ</div>
+      <div class="bar-bg" style="height:10px;"><div id="health-bar-fill" style="width:100%; background:#22c55e;"></div></div>
+    </div>
+    <div style="text-align:center;"><div style="font-size:11px; color:#e2e8f0;">ਲਹਿਰ</div><div id="hud-wave" style="font-size:18px; font-weight:700; color:#fff;">1</div></div>
+    <div style="text-align:right;"><div style="font-size:11px; color:#e2e8f0;">ਕਮਾਈ</div><div id="hud-currency" style="font-size:16px; font-weight:700; color:#facc15;">0</div></div>
+    <button id="exit-btn">ਬਾਹਰ</button>
+  </div>
+  <div class="hud-safety">ਆਪਣੀ ਥਾਂ ਤੇ ਰਹੋ, ਸਿਰਫ਼ ਘੁੰਮੋ — ਚੱਲੋ ਨਾ, ਦੌੜੋ ਨਾ</div>
+  <div class="hud-boss" id="boss-hud">
+    <div id="boss-name" style="font-size:12px; color:#fecaca; text-align:center; margin-bottom:2px;"></div>
+    <div class="bar-bg" style="height:8px;"><div id="boss-bar-fill" style="width:100%; background:#dc2626;"></div></div>
+  </div>
+  <div class="hud-special-warning" id="special-warning">
+    <div class="badge" id="special-warning-text"></div>
+  </div>
+  <div class="hud-wave-msg" id="wave-msg"></div>
+  <button id="motion-btn">ਮੋਸ਼ਨ ਏਮ ਚਾਲੂ ਕਰੋ</button>
+  <div id="camera-note">ਕੈਮਰਾ ਬੰਦ — ਵਰਚੁਅਲ ਅਖਾੜੇ ਚ ਖੇਡ ਰਹੇ ਹੋ</div>
+  <div class="hud-bottom">
+    <div style="color:#fff; font-size:12px;">
+      <div id="hud-weapon-name" style="opacity:0.75;"></div>
+      <div id="hud-ammo" style="font-size:16px; font-weight:700;">0 / 0</div>
+    </div>
+    <button id="fire-btn">ਫਾਇਰ</button>
+  </div>
+</div>
+
+<div id="screen-results" class="screen" style="align-items:center; text-align:center; padding:40px 20px;">
+  <h1 class="title" id="results-title">ਵਧੀਆ ਲੜਾਈ!</h1>
+  <div id="results-newbest" style="color:#facc15; font-weight:700; font-size:14px; display:none;">ਨਵਾਂ ਰਿਕਾਰਡ!</div>
+  <div class="panel" style="width:100%; max-width:320px; display:flex; flex-direction:column; gap:10px;">
+    <div class="stat-row"><span style="color:#94a3b8;">ਪਹੁੰਚੀ ਲਹਿਰ</span><span id="res-wave" style="font-weight:700;"></span></div>
+    <div class="stat-row"><span style="color:#94a3b8;">ਮਾਰੇ ਗਏ ਦੁਸ਼ਮਣ</span><span id="res-kills" style="font-weight:700;"></span></div>
+    <div class="stat-row"><span style="color:#94a3b8;">ਕਮਾਏ ਸਿੱਕੇ</span><span id="res-coins" style="font-weight:700; color:#facc15;"></span></div>
+  </div>
+  <button id="btn-retry" class="btn-primary" style="max-width:320px;">ਦੁਬਾਰਾ ਲੜੋ</button>
+  <button id="btn-results-home" class="btn-secondary" style="max-width:320px;">ਘਰ ਵਾਪਸ</button>
+</div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- DATA ---------- */
+  var WEAPONS = [
+    { id:'vortex',       name:'ਵੌਰਟੈਕਸ ਬਲਾਸਟਰ',   tagline:'ਸ਼ੁਰੂਆਤੀ ਹਥਿਆਰ, ਭਰੋਸੇਮੰਦ', baseDamage:10,  fireRateMs:400,  ammoCapacity:12, reloadMs:1200, price:0,    tint:'#64748b' },
+    { id:'pulse',        name:'ਪਲਸ ਕਾਰਬਾਈਨ',      tagline:'ਸੰਤੁਲਿਤ ਤਾਕਤ ਤੇ ਰਫ਼ਤਾਰ',    baseDamage:16,  fireRateMs:300,  ammoCapacity:20, reloadMs:1500, price:150,  tint:'#2563eb' },
+    { id:'razor',        name:'ਰੇਜ਼ਰ SMG',         tagline:'ਤੇਜ਼ ਫ਼ਾਇਰ, ਘੱਟ ਨੁਕਸਾਨ',    baseDamage:12,  fireRateMs:150,  ammoCapacity:30, reloadMs:1800, price:300,  tint:'#0891b2' },
+    { id:'thunder',      name:'ਥੰਡਰ ਸ਼ਾਟਗਨ',       tagline:'ਨੇੜਿਓਂ ਭਾਰੀ ਸੱਟ',          baseDamage:40,  fireRateMs:700,  ammoCapacity:6,  reloadMs:2000, price:450,  tint:'#b45309' },
+    { id:'venom',        name:'ਵੈਨਮ ਸਨਾਈਪਰ',      tagline:'ਇੱਕ ਸ਼ਾਟ, ਵੱਡਾ ਨੁਕਸਾਨ',     baseDamage:80,  fireRateMs:1200, ammoCapacity:5,  reloadMs:2200, price:600,  tint:'#15803d' },
+    { id:'inferno',      name:'ਇਨਫ਼ਰਨੋ ਆਟੋ-ਰਾਈਫ਼ਲ', tagline:'ਲਗਾਤਾਰ ਦਬਾਅ',              baseDamage:18,  fireRateMs:180,  ammoCapacity:35, reloadMs:2000, price:800,  tint:'#c2410c' },
+    { id:'specter',      name:'ਸਪੈਕਟਰ ਰੇਲਗਨ',     tagline:'ਸਕਿੰਟਾਂ ਚ ਤਬਾਹੀ',          baseDamage:120, fireRateMs:1600, ammoCapacity:3,  reloadMs:2600, price:1000, tint:'#7c3aed' },
+    { id:'havoc',        name:'ਹੈਵਕ ਲਾਂਚਰ',        tagline:'ਧਮਾਕੇਦਾਰ ਨੁਕਸਾਨ',          baseDamage:150, fireRateMs:1800, ammoCapacity:4,  reloadMs:2800, price:1300, tint:'#be123c' },
+    { id:'omega',        name:'ਓਮੇਗਾ ਕੈਨਨ',       tagline:'ਭਾਰੀ-ਤੋਂ-ਭਾਰੀ ਹਥਿਆਰ',      baseDamage:220, fireRateMs:2000, ammoCapacity:2,  reloadMs:3000, price:1700, tint:'#4c1d95' },
+    { id:'doom',         name:'ਡੂਮ ਮਿਨੀਗਨ',       tagline:'ਗੋਲੀਆਂ ਦੀ ਬੌਛਾਰ',          baseDamage:25,  fireRateMs:90,   ammoCapacity:60, reloadMs:3500, price:2200, tint:'#1e293b' },
+    { id:'storm',        name:'ਸਟਾਰਮ ਬਰਸਟ',       tagline:'ਲਗਾਤਾਰ ਤੂਫ਼ਾਨੀ ਗੋਲਾਬਾਰੀ',  baseDamage:30,  fireRateMs:110,  ammoCapacity:45, reloadMs:2400, price:1900, tint:'#0ea5e9' },
+    { id:'shadowblade',  name:'ਸ਼ੈਡੋ ਬਲੇਡ ਗਨ',     tagline:'ਚੁੱਪ-ਚਾਪ, ਡੂੰਘੀ ਸੱਟ',       baseDamage:95,  fireRateMs:500,  ammoCapacity:8,  reloadMs:1900, price:1500, tint:'#1f2937' },
+    { id:'crisisreaper', name:'ਕ੍ਰਾਈਸਿਸ ਰਿਪਰ',    tagline:'ਸੰਤੁਲਿਤ, ਘਾਤਕ',            baseDamage:55,  fireRateMs:260,  ammoCapacity:25, reloadMs:2100, price:2000, tint:'#991b1b' },
+    { id:'titan',        name:'ਟਾਈਟਨ ਕੈਨਨ',       tagline:'ਭਾਰੀ-ਭਰਕਮ ਤਬਾਹੀ',          baseDamage:280, fireRateMs:2200, ammoCapacity:2,  reloadMs:3200, price:2700, tint:'#374151' },
+    { id:'apocalypse',   name:'ਅਪੋਕਲਿਪਸ ਰਾਕਟ',    tagline:'ਇੱਕ ਧਮਾਕਾ, ਸਭ ਖ਼ਤਮ',        baseDamage:320, fireRateMs:2600, ammoCapacity:2,  reloadMs:3600, price:3200, tint:'#9a3412' },
+    { id:'eternaldoom',  name:'ਈਟਰਨਲ ਡੂਮ',        tagline:'ਅੰਤਮ ਹਥਿਆਰ — ਕਦੇ ਨਾ ਰੁਕਣ ਵਾਲਾ', baseDamage:40, fireRateMs:70, ammoCapacity:80, reloadMs:4000, price:3800, tint:'#450a0a' }
+  ];
+
+  var ENEMY_TYPES = [
+    { id:'scout',      name:'ਸਕਾਊਟ ਡਰੋਨ',     health:30,  closeSpeed:0.7,  damage:6,  color:'#38bdf8', size:0.9, reward:15 },
+    { id:'striker',    name:'ਸਟ੍ਰਾਈਕਰ ਡਰੋਨ',  health:55,  closeSpeed:1.1,  damage:10, color:'#f97316', size:1.0, reward:25 },
+    { id:'juggernaut', name:'ਜਗਰਨਾਟ ਡਰੋਨ',    health:140, closeSpeed:0.45, damage:16, color:'#a855f7', size:1.5, reward:45 }
+  ];
+  var BOSS_TYPES = [
+    { id:'vanguard',    name:'ਵੈਨਗਾਰਡ',       health:500,  closeSpeed:0.4,  damage:22, color:'#dc2626', size:2.4, isBoss:true, reward:220,
+      specialAttack:{ name:'ਸ਼ੌਕਵੇਵ ਵਾਲੀ', intervalSec:8, telegraphSec:1.5, damage:12 } },
+    { id:'hydra-prime', name:'ਹਾਈਡਰਾ ਪ੍ਰਾਈਮ', health:900,  closeSpeed:0.5,  damage:28, color:'#be185d', size:2.8, isBoss:true, reward:380,
+      specialAttack:{ name:'ਟਵਿਨ ਬੈਰਾਜ', intervalSec:7, telegraphSec:1.3, damage:16 } },
+    { id:'overlord',    name:'ਓਵਰਲਾਰਡ',      health:1500, closeSpeed:0.55, damage:35, color:'#7c2d12', size:3.3, isBoss:true, reward:600,
+      specialAttack:{ name:'ਸੀਜ ਕੈਨਨ', intervalSec:9, telegraphSec:1.8, damage:22 } },
+    { id:'ravager',     name:'ਰੈਵੇਜਰ',       health:2200, closeSpeed:0.55, damage:40, color:'#0f766e', size:3.6, isBoss:true, reward:850,
+      specialAttack:{ name:'ਫਲੈਕ ਸਟਾਰਮ', intervalSec:6.5, telegraphSec:1.4, damage:26 } },
+    { id:'nullstorm',   name:'ਨਲਸਟਾਰਮ',      health:3200, closeSpeed:0.6,  damage:46, color:'#581c87', size:3.9, isBoss:true, reward:1200,
+      specialAttack:{ name:'ਵੋਇਡ ਪਲਸ', intervalSec:7.5, telegraphSec:1.6, damage:32 } },
+    { id:'dreadnought', name:'ਡ੍ਰੈੱਡਨੌਟ',      health:4500, closeSpeed:0.65, damage:55, color:'#111827', size:4.4, isBoss:true, reward:1700,
+      specialAttack:{ name:'ਓਰਬਿਟਲ ਸਟ੍ਰਾਈਕ', intervalSec:8.5, telegraphSec:2, damage:40 } }
+  ];
+  var DYNAMIC_TYPES = {};
+  ENEMY_TYPES.concat(BOSS_TYPES).forEach(function (t) { DYNAMIC_TYPES[t.id] = t; });
+
+  function getWeaponStats(weapon, level) {
+    var dmgMult = 1 + 0.25 * level;
+    var fireRateMult = Math.max(0.55, 1 - 0.08 * level);
+    var ammoMult = 1 + 0.2 * level;
+    return {
+      damage: Math.round(weapon.baseDamage * dmgMult),
+      fireRateMs: Math.round(weapon.fireRateMs * fireRateMult),
+      ammoCapacity: Math.round(weapon.ammoCapacity * ammoMult),
+      reloadMs: weapon.reloadMs
+    };
+  }
+  function upgradeCost(weapon, level) {
+    if (level >= 3) return null;
+    return Math.round((weapon.price || 100) * 0.4 * (level + 1));
+  }
+  function getBossForWave(wave) {
+    var bossIndex = Math.min(BOSS_TYPES.length - 1, Math.floor(wave / 5) - 1);
+    var base = BOSS_TYPES[Math.max(0, bossIndex)];
+    var scaleTier = Math.max(0, Math.floor(wave / 5) - (BOSS_TYPES.length - 1) - 1);
+    var scale = 1 + scaleTier * 0.35;
+    var result = Object.assign({}, base, {
+      health: Math.round(base.health * scale),
+      damage: Math.round(base.damage * (1 + scaleTier * 0.2)),
+      reward: Math.round(base.reward * (1 + scaleTier * 0.25))
+    });
+    if (base.specialAttack) {
+      result.specialAttack = Object.assign({}, base.specialAttack, {
+        damage: Math.round(base.specialAttack.damage * (1 + scaleTier * 0.2))
+      });
+    }
+    return result;
+  }
+  function getWaveEnemyCount(wave) { return Math.min(10, 3 + Math.floor(wave * 0.8)); }
+  function pickEnemyTypeForWave(wave) {
+    var roll = Math.random();
+    if (wave >= 3 && roll < 0.22) return ENEMY_TYPES[2];
+    if (wave >= 2 && roll < 0.55) return ENEMY_TYPES[1];
+    return ENEMY_TYPES[0];
+  }
+  function angleDiff(a, b) {
+    var d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  /* ---------- PROGRESS (localStorage) ---------- */
+  var STORAGE_KEY = 'blitz-arena-progress-v1';
+  function defaultProgress() {
+    return { currency:0, bestWave:0, unlockedWeaponIds:[WEAPONS[0].id], upgrades:{}, selectedWeaponId:WEAPONS[0].id, consentGiven:false, motionAimEnabled:false };
+  }
+  var progress = (function () {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultProgress();
+      return Object.assign(defaultProgress(), JSON.parse(raw));
+    } catch (e) { return defaultProgress(); }
+  })();
+  function saveProgress() {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+  }
+
+  /* ---------- SCREEN NAV ---------- */
+  function showScreen(name) {
+    ['gate','home','arsenal','results'].forEach(function (s) {
+      document.getElementById('screen-' + s).classList.toggle('active', s === name);
+    });
+    document.getElementById('game-root').classList.toggle('active', name === 'game');
+  }
+
+  /* ---------- GATE SCREEN ---------- */
+  var chkAge = document.getElementById('chk-age');
+  var chkSafety = document.getElementById('chk-safety');
+  var btnAccept = document.getElementById('btn-accept');
+  function refreshGate() { btnAccept.disabled = !(chkAge.checked && chkSafety.checked); }
+  chkAge.addEventListener('change', refreshGate);
+  chkSafety.addE
